@@ -1,5 +1,6 @@
 using BookADoc.Api.DTOs.Specialization;
 using BookADoc.Api.Services;
+using BookADoc.Api.Models;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,8 +43,8 @@ public class SpecializationController : ControllerBase
 
     return result switch
     {
-      Models.DeleteResult.NotFound => NotFound(), 
-      Models.DeleteResult.HasDoctors => Conflict("Cannot delete - doctors are using this specialization."),
+      DeleteResult.NotFound => NotFound(), 
+      DeleteResult.HasDependencies => Conflict("Cannot delete - doctors are using this specialization."),
       _ => NoContent()
     };
   }

@@ -57,7 +57,7 @@ public class SpecializationService
     }
 
     var hasDoctor = await _context.DoctorProfiles.AnyAsync(d => d.SpecializationId == specializationId);
-    if(hasDoctor) return DeleteResult.HasDoctors;
+    if(hasDoctor) return DeleteResult.HasDependencies;
 
     _context.Specializations.Remove(specialization);
     await _context.SaveChangesAsync(); 
