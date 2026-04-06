@@ -3,13 +3,14 @@ using BookADoc.Api.DTOs.Doctor;
 using BookADoc.Api.DTOs.Specialization;
 using BookADoc.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using BookADoc.Api.DTOs.AvailabilitySlot;
 
 namespace BookADoc.Api.Services;
 
 public class DoctorService
 {
   private readonly AppDbContext _context;
-  
+
   public DoctorService(AppDbContext context)
   {
     _context = context;
@@ -17,14 +18,14 @@ public class DoctorService
 
   public async Task<List<DoctorResponseDto>> GetDoctors(int? specializationId)
   {
-    var query =  _context.DoctorProfiles
+    var query = _context.DoctorProfiles
       .Include(d => d.User)
-      .Include(d => d.Specialization) 
+      .Include(d => d.Specialization)
       .AsQueryable();
 
-    if(specializationId.HasValue)
+    if (specializationId.HasValue)
     {
-      query = query.Where(d => d.SpecializationId == specializationId); 
+      query = query.Where(d => d.SpecializationId == specializationId);
     }
 
     var results = await query.ToListAsync();
@@ -38,13 +39,13 @@ public class DoctorService
     .Include(d => d.User)
     .Include(d => d.Specialization)
     .FirstOrDefaultAsync(d => d.Id == doctorId);
-    if(doctor == null) return null; 
+    if (doctor == null) return null;
 
     return MapToDto(doctor);
   }
 
   private static DoctorResponseDto MapToDto(DoctorProfile doctor) => new DoctorResponseDto
-{
+  {
     Id = doctor.Id,
     UserId = doctor.User.Id,
     Name = doctor.User.Name,
@@ -54,8 +55,67 @@ public class DoctorService
     ConsultationFee = doctor.ConsultationFee,
     Specialization = new SpecializationResponseDto
     {
-        Id = doctor.Specialization.Id,
-        Name = doctor.Specialization.Name
+      Id = doctor.Specialization.Id,
+      Name = doctor.Specialization.Name
     }
-};
+  };
+
+    public async Task<List<AvailabilitySlotResponseDto>> GetSlotsByDoctor (int doctorProfileId)
+  {
+    var slots = await _context.AvailabilitySlots
+      .Where(s => s.DoctorProfileId == doctorProfileId)
+      .ToListAsync();
+
+    return slots.Select(s => new AvailabilitySlotResponseDto
+    {
+      Id = s.Id,
+      Date = s.Date, 
+      StartTime = s.StartTime, 
+      EndTime = s.EndTime, 
+      IsBooked = s.IsBooked, 
+      DoctorProfileId = s.DoctorProfileId
+    }).ToList();
+  }
+
+  public async Task<AvailabilitySlotResponseDto?> AddSlot(CreateAvailabilitySlotDto dto, int id)
+  {
+    var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => 
+      u.DoctorProfileId == id &&
+      u.Date == dto.Date && 
+      u.StartTime == dto.StartTime);
+
+    if(existingSlot != null) return null;
+
+    var newSlot = new AvailabilitySlot
+    {
+      Date = dto.Date,
+      DoctorProfileId = id,
+      StartTime = dto.StartTime, 
+      EndTime = dto.EndTime
+    };
+
+    _context.AvailabilitySlots.Add(newSlot);
+    await _context.SaveChangesAsync();
+
+    return new AvailabilitySlotResponseDto
+    {
+      Id = newSlot.Id,
+      Date = dto.Date,
+      DoctorProfileId = id,
+      StartTime = dto.StartTime, 
+      EndTime = dto.EndTime
+    };
+  }
+
+  public async Task<DeleteResult> RemoveSlot(int slotId)
+  {
+    var slot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == slotId);
+
+    if(slot == null )return DeleteResult.NotFound;
+    if(slot.IsBooked) return DeleteResult.HasDependencies;
+
+    _context.AvailabilitySlots.Remove(slot);
+    await _context.SaveChangesAsync(); 
+    return DeleteResult.Success;
+  }
 }

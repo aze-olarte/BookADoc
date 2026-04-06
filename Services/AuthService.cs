@@ -120,10 +120,7 @@ public class AuthService {
     if(existingUser.Role == Role.Doctor)
     {
       var doctorProfile = await _context.DoctorProfiles.FirstOrDefaultAsync(d => d.UserId == existingUser.Id);
-      if(doctorProfile != null)
-      {
-        token = GenerateToken(existingUser, doctorProfile);
-      }
+      token = GenerateToken(existingUser, doctorProfile);
     }
     else
     {

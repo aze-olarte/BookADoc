@@ -1,5 +1,10 @@
+using BookADoc.Api.DTOs.AvailabilitySlot;
 using BookADoc.Api.Services;
+using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using BookADoc.Api.Models;
 
 namespace BookADoc.Api.Controllers;
 
@@ -19,10 +24,10 @@ public class DoctorController : ControllerBase
   public async Task<IActionResult> Get(int id)
   {
     var result = await _doctorService.GetDoctor(id);
-    if(result == null)
+    if (result == null)
     {
       return NotFound();
-    } 
+    }
     return Ok(result);
   }
 
@@ -33,5 +38,59 @@ public class DoctorController : ControllerBase
   {
     var result = await _doctorService.GetDoctors(specializationId);
     return Ok(result);
+  }
+
+  [HttpGet("{id}/slots")]
+  public async Task<IActionResult> GetSlotsByDoctor(int id)
+  {
+    var result = await _doctorService.GetSlotsByDoctor(id);
+    return Ok(result);
+  }
+
+  [HttpPost("{id}/slots")]
+  [Authorize(Policy = "DoctorOrAdmin")]
+  public async Task<IActionResult> AddSlot(
+    int id,
+    [FromBody] CreateAvailabilitySlotDto dto,
+    [FromServices] IValidator<CreateAvailabilitySlotDto> validator
+  )
+  {
+    var validationResult = await validator.ValidateAsync(dto);
+    if (!validationResult.IsValid) return BadRequest(validationResult.Errors.Select(e => e.ErrorMessage));
+
+    var role = User.FindFirstValue(ClaimTypes.Role);
+
+    if(role == "Doctor")
+    {
+      var doctorProfileId = int.Parse(User.FindFirstValue("doctorProfileId")!);
+      if (id != doctorProfileId) return Forbid();
+    }
+
+    var result = await _doctorService.AddSlot(dto, id);
+    if (result == null) return Conflict("A slot already exists for this date and time.");
+    return Ok(result);
+  }
+
+  [HttpDelete("{id}/slots/{slotId}")]
+  [Authorize(Policy = "DoctorOrAdmin")]
+  public async Task<IActionResult> RemoveSlot(int id, int slotId)
+  {
+    var role = User.FindFirstValue(ClaimTypes.Role);
+
+    if(role == "Doctor")
+    {
+      var doctorProfileId = int.Parse(User.FindFirstValue("doctorProfileId")!);
+      if (id != doctorProfileId) return Forbid();
+    }
+
+    var result = await _doctorService.RemoveSlot(slotId);
+
+
+    return result switch
+    {
+      DeleteResult.NotFound => NotFound(), 
+      DeleteResult.HasDependencies => Conflict("Cannot delete - this slot has been booked."),
+      _ => NoContent()
+    };
   }
 }
