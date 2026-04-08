@@ -53,6 +53,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<RegisterDtoValidator>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<SpecializationService>();
 builder.Services.AddScoped<DoctorService>();
+builder.Services.AddScoped<AppointmentService>();
 
 var app = builder.Build();
 
