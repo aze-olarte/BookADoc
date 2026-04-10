@@ -54,6 +54,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<SpecializationService>();
 builder.Services.AddScoped<DoctorService>();
 builder.Services.AddScoped<AppointmentService>();
+builder.Services.AddScoped<ReportService>();
 
 var app = builder.Build();
 
