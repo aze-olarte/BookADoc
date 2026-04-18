@@ -1,4 +1,5 @@
 using BookADoc.Api.Services;
+using BookADoc.Api.Services.Report;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,5 +23,14 @@ public class ReportController : ControllerBase
   {
     var result = await _reportService.GetAppointmentReport(); 
     return Ok(result);
+  }
+
+  [HttpGet("appointments/pdf")]
+  [Authorize(Policy = "AdminOnly")]
+  public async Task<IActionResult> GetAppointmentsPdf()
+  {
+    var data = await _reportService.GetAppointmentReport(); 
+    var pdfBytes = AppointmentReportPdf.Generate(data); 
+    return File(pdfBytes, "application/pdf", "appointments-report.pdf");
   }
 }
