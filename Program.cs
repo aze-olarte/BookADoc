@@ -10,6 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using BookADoc.Api.Infrastructure;
 using QuestPDF.Infrastructure;
+using BookADoc.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,6 +79,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("AllowAngular");
+
+app.UseMiddleware<ErrorHandleMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();

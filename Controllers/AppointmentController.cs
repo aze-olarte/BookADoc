@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using BookADoc.Api.DTOs.Appointment;
+using BookADoc.Api.Models;
 using BookADoc.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,7 +43,7 @@ public class AppointmentController: ControllerBase
     var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     var result = await _appointmentService.AddAppointment(dto, userId);
 
-    if(result == null) return Conflict("Slot does not exist or is already booked.");
+    if(result == null) throw new ConflictException("Slot does not exist or is already booked.");
     return Ok(result);
   }
 
@@ -53,7 +54,7 @@ public class AppointmentController: ControllerBase
     var role = User.FindFirstValue(ClaimTypes.Role)!;
     var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     var result = await _appointmentService.UpdateStatus(id, dto, role, userId);
-    if (result == false) return BadRequest("Invalid status update.");
+    if (result == false) throw new ConflictException("Invalid status update.");
     return NoContent();
   }
 
@@ -62,7 +63,7 @@ public class AppointmentController: ControllerBase
   public async Task<IActionResult> UpdateNotes(int id, UpdateAppointmentNotesDto dto)
   {
     var result = await _appointmentService.UpdateNotes(id, dto);
-    if (result == false) return BadRequest("Invalid notes update.");
+    if (result == false) throw new ConflictException("Invalid notes update.");
     return NoContent();
   }
 }

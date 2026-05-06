@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using FluentValidation;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using BookADoc.Api.Models;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace BookADoc.Api.Controllers;
 
@@ -23,10 +25,10 @@ public class AuthController : ControllerBase
     [FromServices] IValidator<RegisterDto> validator)
   {
     var validationResult = await validator.ValidateAsync(dto);
-    if(!validationResult.IsValid) return BadRequest(validationResult.Errors.Select(e => e.ErrorMessage));
+    if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
 
     var result = await _authService.Register(dto);
-    if(result == null) return BadRequest("Email is already in use");
+    if(result == null) throw new ConflictException("Email is already in use.");
     return Ok(result);
   }
 
@@ -37,10 +39,10 @@ public class AuthController : ControllerBase
   )
   {
     var validationResult = await validator.ValidateAsync(dto);
-    if(!validationResult.IsValid) return BadRequest(validationResult.Errors.Select(e => e.ErrorMessage));
+    if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
 
     var result = await _authService.Login(dto);
-    if(result == null) return Unauthorized("Invalid email or password.");
+    if(result == null) throw new UnauthorizedException("Invalid email or password.");
     return Ok(result);
   }
 

@@ -56,18 +56,18 @@ public class DoctorController : ControllerBase
   )
   {
     var validationResult = await validator.ValidateAsync(dto);
-    if (!validationResult.IsValid) return BadRequest(validationResult.Errors.Select(e => e.ErrorMessage));
+    if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
 
     var role = User.FindFirstValue(ClaimTypes.Role);
 
     if(role == "Doctor")
     {
       var doctorProfileId = int.Parse(User.FindFirstValue("doctorProfileId")!);
-      if (id != doctorProfileId) return Forbid();
+      if (id != doctorProfileId) throw new ForbiddenException();
     }
 
     var result = await _doctorService.AddSlot(dto, id);
-    if (result == null) return Conflict("A slot already exists for this date and time.");
+    if (result == null) throw new ConflictException("A slot already exists for this date and time.");
     return Ok(result);
   }
 

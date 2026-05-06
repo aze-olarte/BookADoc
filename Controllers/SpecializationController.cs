@@ -27,11 +27,10 @@ public class SpecializationController : ControllerBase
   )
   {
     var validationResult = await validator.ValidateAsync(dto);
-
-    if(!validationResult.IsValid) return BadRequest(validationResult.Errors.Select(e => e.ErrorMessage));
+    if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
 
     var result = await _specializationService.AddSpecialization(dto); 
-    if(result == null) return BadRequest("Specialization already exists.");
+    if(result == null) throw new ConflictException("Specialization already exists.");
     return Ok(result);
   }
 
