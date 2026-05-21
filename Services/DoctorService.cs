@@ -16,7 +16,7 @@ public class DoctorService
     _context = context;
   }
 
-  public async Task<List<DoctorResponseDto>> GetDoctors(int? specializationId)
+  public async Task<List<DoctorSummaryDto>> GetDoctors(int? specializationId)
   {
     var query = _context.DoctorProfiles
       .Include(d => d.User)
@@ -30,7 +30,7 @@ public class DoctorService
 
     var results = await query.ToListAsync();
 
-    return results.Select(MapToDto).ToList();
+    return results.Select(MapToSummaryDto).ToList();
   }
 
   public async Task<DoctorResponseDto?> GetDoctor(int doctorId)
@@ -53,6 +53,17 @@ public class DoctorService
     LicenseNumber = doctor.LicenseNumber,
     Bio = doctor.Bio,
     ConsultationFee = doctor.ConsultationFee,
+    Specialization = new SpecializationResponseDto
+    {
+      Id = doctor.Specialization.Id,
+      Name = doctor.Specialization.Name
+    }
+  };
+
+  private static DoctorSummaryDto MapToSummaryDto(DoctorProfile doctor) => new DoctorSummaryDto
+  {
+    Id = doctor.Id,
+    Name = doctor.User.Name,
     Specialization = new SpecializationResponseDto
     {
       Id = doctor.Specialization.Id,
