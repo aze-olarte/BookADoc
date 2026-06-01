@@ -64,6 +64,7 @@ builder.Services.AddScoped<SpecializationService>();
 builder.Services.AddScoped<DoctorService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<PatientService>();
 
 QuestPDF.Settings.License = LicenseType.Community;
 
