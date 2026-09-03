@@ -36,6 +36,18 @@ public class AppointmentController: ControllerBase
     return Ok(result);
   }
 
+  [HttpGet("{id}")]
+  [Authorize()]
+  public async Task<IActionResult> GetAppointment(int id)
+  {
+    var result = await _appointmentService.GetAppointment(id);
+    if (result == null)
+    {
+      return NotFound();
+    }
+    return Ok(result);
+  }
+
   [HttpPost()]
   [Authorize(Policy = "PatientOnly")]
   public async Task<IActionResult> AddAppointment(CreateAppointmentDto dto)

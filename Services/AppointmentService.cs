@@ -62,6 +62,23 @@ public class AppointmentService
       return results.Select(MapToDto).ToList();
   }
 
+  public async Task<AppointmentResponseDto?> GetAppointment(int id)
+  {
+      var appointment = await _context.Appointments
+      .Include(a => a.User)
+      .Include(a => a.AvailabilitySlot)
+        .ThenInclude(a => a.DoctorProfile)
+        .ThenInclude(a => a.User)
+      .Include(a => a.AvailabilitySlot)
+        .ThenInclude(a => a.DoctorProfile)
+        .ThenInclude(a => a.Specialization)
+      .FirstOrDefaultAsync(d => d.Id == id);
+
+      if(appointment == null) return null;
+
+      return MapToDto(appointment);
+  }
+
   public async Task<AppointmentResponseDto?> AddAppointment(CreateAppointmentDto dto, int userId)
   {
     var slot = await _context.AvailabilitySlots.FindAsync(dto.SlotId);
