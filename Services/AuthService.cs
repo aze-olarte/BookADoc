@@ -129,6 +129,7 @@ public class AuthService {
 
     return new AuthResponseDto
     {
+      Id = existingUser.Id,
       Token = token,
       Name = existingUser.Name,
       Email = existingUser.Email,
