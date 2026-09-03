@@ -71,11 +71,18 @@ public class DoctorService
     }
   };
 
-    public async Task<List<AvailabilitySlotResponseDto>> GetSlotsByDoctor (int doctorProfileId)
+    public async Task<List<AvailabilitySlotResponseDto>> GetSlotsByDoctor (int doctorProfileId, DateOnly? fromDate = null, DateOnly? toDate = null)
   {
-    var slots = await _context.AvailabilitySlots
-      .Where(s => s.DoctorProfileId == doctorProfileId)
-      .ToListAsync();
+    var query = _context.AvailabilitySlots
+        .Where(s => s.DoctorProfileId == doctorProfileId);
+
+    if (fromDate.HasValue)
+        query = query.Where(s => s.Date >= fromDate.Value);
+
+    if (toDate.HasValue)
+        query = query.Where(s => s.Date <= toDate.Value);
+
+    var slots = await query.ToListAsync();
 
     return slots.Select(s => new AvailabilitySlotResponseDto
     {
