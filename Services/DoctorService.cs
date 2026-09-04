@@ -95,19 +95,20 @@ public class DoctorService
     }).ToList();
   }
 
-  public async Task<AvailabilitySlotResponseDto?> AddSlot(CreateAvailabilitySlotDto dto, int id)
+  public async Task<AvailabilitySlotResponseDto?> AddSlot(CreateAvailabilitySlotDto dto, int doctorProfileId)
   {
     var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => 
-      u.DoctorProfileId == id &&
+      u.DoctorProfileId == doctorProfileId &&
       u.Date == dto.Date && 
       u.StartTime == dto.StartTime);
 
     if(existingSlot != null) return null;
 
+
     var newSlot = new AvailabilitySlot
     {
       Date = dto.Date,
-      DoctorProfileId = id,
+      DoctorProfileId = doctorProfileId,
       StartTime = dto.StartTime, 
       EndTime = dto.EndTime
     };
@@ -119,7 +120,7 @@ public class DoctorService
     {
       Id = newSlot.Id,
       Date = dto.Date,
-      DoctorProfileId = id,
+      DoctorProfileId = doctorProfileId,
       StartTime = dto.StartTime, 
       EndTime = dto.EndTime
     };

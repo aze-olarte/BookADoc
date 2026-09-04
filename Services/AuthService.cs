@@ -116,10 +116,15 @@ public class AuthService {
     if(!isVerified) return null;
 
     var token = "";
+    var doctorProfileId = 0;
 
     if(existingUser.Role == Role.Doctor)
     {
       var doctorProfile = await _context.DoctorProfiles.FirstOrDefaultAsync(d => d.UserId == existingUser.Id);
+      if (doctorProfile != null)
+      {
+        doctorProfileId = doctorProfile.Id;
+      }
       token = GenerateToken(existingUser, doctorProfile);
     }
     else
@@ -133,7 +138,8 @@ public class AuthService {
       Token = token,
       Name = existingUser.Name,
       Email = existingUser.Email,
-      Role = existingUser.Role.ToString()
+      Role = existingUser.Role.ToString(),
+      DoctorProfileId = doctorProfileId
     };
   }
 

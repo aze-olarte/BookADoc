@@ -51,10 +51,10 @@ public class DoctorController : ControllerBase
     return Ok(result);
   }
 
-  [HttpPost("{id}/slots")]
-  [Authorize(Policy = "DoctorOrAdmin")]
+  [HttpPost("{doctorProfileId}/slots")]
+  [Authorize(Policy = "DoctorOnly")]
   public async Task<IActionResult> AddSlot(
-    int id,
+    int doctorProfileId,
     [FromBody] CreateAvailabilitySlotDto dto,
     [FromServices] IValidator<CreateAvailabilitySlotDto> validator
   )
@@ -62,21 +62,13 @@ public class DoctorController : ControllerBase
     var validationResult = await validator.ValidateAsync(dto);
     if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
 
-    var role = User.FindFirstValue(ClaimTypes.Role);
-
-    if(role == "Doctor")
-    {
-      var doctorProfileId = int.Parse(User.FindFirstValue("doctorProfileId")!);
-      if (id != doctorProfileId) throw new ForbiddenException();
-    }
-
-    var result = await _doctorService.AddSlot(dto, id);
+    var result = await _doctorService.AddSlot(dto, doctorProfileId);
     if (result == null) throw new ConflictException("A slot already exists for this date and time.");
     return Ok(result);
   }
 
   [HttpDelete("{id}/slots/{slotId}")]
-  [Authorize(Policy = "DoctorOrAdmin")]
+  [Authorize(Policy = "DoctorOnly")]
   public async Task<IActionResult> RemoveSlot(int id, int slotId)
   {
     var role = User.FindFirstValue(ClaimTypes.Role);
