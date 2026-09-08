@@ -48,19 +48,19 @@ public class SpecializationService
     };
   }
 
-  public async Task<DeleteResult> RemoveSpecialization(int specializationId)
+  public async Task<OperationResult> RemoveSpecialization(int specializationId)
   {
     var specialization = await _context.Specializations.FirstOrDefaultAsync(u => u.Id == specializationId); 
     if(specialization == null)
     {
-      return DeleteResult.NotFound;
+      return OperationResult.NotFound;
     }
 
     var hasDoctor = await _context.DoctorProfiles.AnyAsync(d => d.SpecializationId == specializationId);
-    if(hasDoctor) return DeleteResult.HasDependencies;
+    if(hasDoctor) return OperationResult.HasDependencies;
 
     _context.Specializations.Remove(specialization);
     await _context.SaveChangesAsync(); 
-    return DeleteResult.Success;
+    return OperationResult.Success;
   }
 }

@@ -1,5 +1,5 @@
 namespace BookADoc.Api.Models;
-public enum DeleteResult
+public enum OperationResult
 {
   Success,
   NotFound, 

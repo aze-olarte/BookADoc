@@ -97,10 +97,12 @@ public class DoctorService
 
   public async Task<AvailabilitySlotResponseDto?> AddSlot(CreateAvailabilitySlotDto dto, int doctorProfileId)
   {
+
     var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => 
       u.DoctorProfileId == doctorProfileId &&
       u.Date == dto.Date && 
-      u.StartTime == dto.StartTime);
+      u.StartTime == dto.StartTime
+    );
 
     if(existingSlot != null) return null;
 
@@ -125,16 +127,43 @@ public class DoctorService
       EndTime = dto.EndTime
     };
   }
+  
+    public async Task<OperationResult?> UpdateSlot(UpdateAvailabilitySlotDto dto, int doctorProfileId)
+  {
 
-  public async Task<DeleteResult> RemoveSlot(int slotId)
+    var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == dto.Id);
+
+    if(existingSlot == null ) return OperationResult.NotFound;
+    if(existingSlot.IsBooked) return OperationResult.HasDependencies;
+
+    var existingDate = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => 
+      u.DoctorProfileId == doctorProfileId &&
+      u.Date == dto.Date && 
+      u.Id != dto.Id && 
+      u.StartTime == dto.StartTime
+      );
+
+    if(existingDate != null) return null;
+
+    existingSlot.Date = dto.Date;
+    existingSlot.StartTime = dto.StartTime;
+    existingSlot.EndTime = dto.EndTime;
+
+    _context.AvailabilitySlots.Update(existingSlot);
+    await _context.SaveChangesAsync();
+
+    return OperationResult.Success;
+  }
+
+  public async Task<OperationResult> RemoveSlot(int slotId)
   {
     var slot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == slotId);
 
-    if(slot == null )return DeleteResult.NotFound;
-    if(slot.IsBooked) return DeleteResult.HasDependencies;
+    if(slot == null )return OperationResult.NotFound;
+    if(slot.IsBooked) return OperationResult.HasDependencies;
 
     _context.AvailabilitySlots.Remove(slot);
     await _context.SaveChangesAsync(); 
-    return DeleteResult.Success;
+    return OperationResult.Success;
   }
 }
