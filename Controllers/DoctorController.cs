@@ -41,7 +41,7 @@ public class DoctorController : ControllerBase
   }
 
   [HttpGet("{id}/slots")]
-  [Authorize(Policy = "DoctorOnly")]
+  [Authorize]
   public async Task<IActionResult> GetSlotsByDoctor(int id, 
       [FromQuery] DateOnly? fromDate = null,
       [FromQuery] DateOnly? toDate = null
