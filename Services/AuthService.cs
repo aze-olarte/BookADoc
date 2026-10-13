@@ -7,10 +7,12 @@ using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using BookADoc.Api.DTOs;
+using BookADoc.Api.DTOs.Specialization;
 
 namespace BookADoc.Api.Services;
 
-public class AuthService {
+public class AuthService
+{
   private readonly AppDbContext _context;
   private readonly IConfiguration _configuration;
 
@@ -33,7 +35,7 @@ public class AuthService {
         new Claim(ClaimTypes.Role, user.Role.ToString())
     };
 
-    if(doctorProfile != null)
+    if (doctorProfile != null)
     {
       claims.Add(new Claim("doctorProfileId", doctorProfile.Id.ToString()));
     }
@@ -57,9 +59,9 @@ public class AuthService {
   {
 
     var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.Email.ToLower());
-    if(existingUser != null)
+    if (existingUser != null)
     {
-      return null; 
+      return null;
     }
 
     var user = new User
@@ -75,7 +77,7 @@ public class AuthService {
 
     var token = "";
 
-    if(user.Role.ToString() == "Doctor")
+    if (user.Role.ToString() == "Doctor")
     {
       var doctorProfile = new DoctorProfile
       {
@@ -84,7 +86,7 @@ public class AuthService {
         ConsultationFee = dto.ConsultationFee ?? 0,
         SpecializationId = dto.SpecializationId ?? 0
       };
-      
+
       _context.DoctorProfiles.Add(doctorProfile);
       await _context.SaveChangesAsync();
       token = GenerateToken(user, doctorProfile);
@@ -107,18 +109,18 @@ public class AuthService {
   {
     var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.Email.ToLower());
 
-    if(existingUser == null) return null;
+    if (existingUser == null) return null;
 
     var hashedPassword = existingUser.PasswordHash;
     var inputPassword = dto.Password;
     bool isVerified = BCrypt.Net.BCrypt.Verify(inputPassword, hashedPassword);
 
-    if(!isVerified) return null;
+    if (!isVerified) return null;
 
     var token = "";
     var doctorProfileId = 0;
 
-    if(existingUser.Role == Role.Doctor)
+    if (existingUser.Role == Role.Doctor)
     {
       var doctorProfile = await _context.DoctorProfiles.FirstOrDefaultAsync(d => d.UserId == existingUser.Id);
       if (doctorProfile != null)
@@ -146,9 +148,9 @@ public class AuthService {
   public async Task<UserResponseDto?> GetCurrentUser(int userId)
   {
     var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
-    if(user == null) return null;
+    if (user == null) return null;
 
-    return new UserResponseDto
+    var userResponse = new UserResponseDto
     {
       Id = user.Id,
       Name = user.Name,
@@ -156,6 +158,21 @@ public class AuthService {
       Role = user.Role.ToString(),
       CreatedAt = user.CreatedAt
     };
+
+    var doctorData = await _context.DoctorProfiles.Include(u => u.Specialization).FirstOrDefaultAsync(u => u.UserId == userId);
+    if (doctorData != null)
+    {
+      userResponse.LicenseNumber = doctorData.LicenseNumber;
+      userResponse.ConsultationFee = doctorData.ConsultationFee;
+      userResponse.Bio = doctorData.Bio;
+      userResponse.Specialization = new SpecializationResponseDto
+      {
+        Id = doctorData.Specialization.Id,
+        Name = doctorData.Specialization.Name
+      };
+    }
+
+    return userResponse;
   }
 }
 
