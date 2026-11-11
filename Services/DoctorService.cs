@@ -4,6 +4,7 @@ using BookADoc.Api.DTOs.Specialization;
 using BookADoc.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using BookADoc.Api.DTOs.AvailabilitySlot;
+using BookADoc.Api.DTOs;
 
 namespace BookADoc.Api.Services;
 
@@ -179,5 +180,29 @@ public class DoctorService
     _context.AvailabilitySlots.Remove(slot);
     await _context.SaveChangesAsync();
     return OperationResult.Success;
+  }
+
+  public async Task<List<DoctorPatientDto>> GetPatientsByDoctor(int doctorProfileId)
+  {
+    return await _context.Appointments
+      .AsNoTracking()
+      .Where(a => a.AvailabilitySlot.DoctorProfileId == doctorProfileId 
+        && a.Status != AppointmentStatus.Cancelled)
+      .GroupBy( a => new
+      {
+        a.PatientProfileId,
+        a.PatientProfile.User.Name,
+        a.PatientProfile.User.Email
+      }) 
+      .Select( g => new DoctorPatientDto
+      {
+        PatientProfileId = g.Key.PatientProfileId,
+        Name = g.Key.Name,
+        Email = g.Key.Email,
+        TotalAppointments = g.Count(),
+        LastAppointmentDate = g.Max(a => a.AvailabilitySlot.Date)
+      })
+      .OrderBy(p => p.Name)
+      .ToListAsync();
   }
 }

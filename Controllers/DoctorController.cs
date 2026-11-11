@@ -114,4 +114,13 @@ public class DoctorController : ControllerBase
       _ => NoContent()
     };
   }
+
+  [HttpGet("{id}/patients")]
+  [Authorize(Policy = "DoctorOnly")]
+  public async Task<IActionResult> GetPatients(int id)
+  {
+    if(User.GetDoctorProfileId() != id) return Forbid();
+    var result = await _doctorService.GetPatientsByDoctor(id);
+    return Ok(result);
+  }
 }
