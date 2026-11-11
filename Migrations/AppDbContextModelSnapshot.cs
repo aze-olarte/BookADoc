@@ -15,6 +15,7 @@ namespace BookADoc.Api.Migrations
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
+#pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "10.0.5")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
@@ -36,24 +37,28 @@ namespace BookADoc.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Notes")
-                        .HasColumnType("text");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("PatientProfileId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Reason")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AvailabilitySlotId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 'Cancelled'");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("PatientProfileId");
 
                     b.ToTable("Appointments");
                 });
@@ -75,15 +80,12 @@ namespace BookADoc.Api.Migrations
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
 
-                    b.Property<bool>("IsBooked")
-                        .HasColumnType("boolean");
-
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DoctorProfileId", "StartTime", "Date")
+                    b.HasIndex("DoctorProfileId", "Date", "StartTime")
                         .IsUnique();
 
                     b.ToTable("AvailabilitySlots");
@@ -92,28 +94,25 @@ namespace BookADoc.Api.Migrations
                         new
                         {
                             Id = 1,
-                            Date = new DateOnly(2026, 4, 1),
+                            Date = new DateOnly(2027, 1, 4),
                             DoctorProfileId = 1,
                             EndTime = new TimeOnly(10, 0, 0),
-                            IsBooked = false,
                             StartTime = new TimeOnly(9, 0, 0)
                         },
                         new
                         {
                             Id = 2,
-                            Date = new DateOnly(2026, 4, 1),
+                            Date = new DateOnly(2027, 1, 4),
                             DoctorProfileId = 1,
                             EndTime = new TimeOnly(12, 0, 0),
-                            IsBooked = false,
                             StartTime = new TimeOnly(11, 0, 0)
                         },
                         new
                         {
                             Id = 3,
-                            Date = new DateOnly(2026, 4, 1),
+                            Date = new DateOnly(2027, 1, 4),
                             DoctorProfileId = 2,
                             EndTime = new TimeOnly(14, 0, 0),
-                            IsBooked = false,
                             StartTime = new TimeOnly(13, 0, 0)
                         });
                 });
@@ -127,7 +126,8 @@ namespace BookADoc.Api.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Bio")
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<decimal>("ConsultationFee")
                         .HasPrecision(10, 2)
@@ -135,7 +135,8 @@ namespace BookADoc.Api.Migrations
 
                     b.Property<string>("LicenseNumber")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<int>("SpecializationId")
                         .HasColumnType("integer");
@@ -144,6 +145,9 @@ namespace BookADoc.Api.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LicenseNumber")
+                        .IsUnique();
 
                     b.HasIndex("SpecializationId");
 
@@ -171,6 +175,37 @@ namespace BookADoc.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BookADoc.Api.Models.PatientProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("PatientProfiles");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            UserId = 4
+                        },
+                        new
+                        {
+                            Id = 2,
+                            UserId = 5
+                        });
+                });
+
             modelBuilder.Entity("BookADoc.Api.Models.Specialization", b =>
                 {
                     b.Property<int>("Id")
@@ -181,9 +216,13 @@ namespace BookADoc.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("Specializations");
 
@@ -218,11 +257,13 @@ namespace BookADoc.Api.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -230,7 +271,8 @@ namespace BookADoc.Api.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
 
@@ -246,7 +288,7 @@ namespace BookADoc.Api.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "admin@bookadoc.com",
                             Name = "Admin",
-                            PasswordHash = "$2a$11$PdawigX/gX/rWPnFwPFmiOIL0ul/o4QSgF2/hmzBrQDLiJ0Y0/ize",
+                            PasswordHash = "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq",
                             Role = "Admin"
                         },
                         new
@@ -255,7 +297,7 @@ namespace BookADoc.Api.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "doctor1@bookadoc.com",
                             Name = "Doctor 1",
-                            PasswordHash = "$2a$11$xE01a.2D6VsjMOzqKMN9AOatHEd55xej750hAKD8gZJqsIUaL8ceK",
+                            PasswordHash = "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq",
                             Role = "Doctor"
                         },
                         new
@@ -264,7 +306,7 @@ namespace BookADoc.Api.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "doctor2@bookadoc.com",
                             Name = "Doctor 2",
-                            PasswordHash = "$2a$11$3HJjhcFXX8jYnI8CDR0oMeGp7rGEpw.jM.woRilGY.Qhct6o4jU9.",
+                            PasswordHash = "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq",
                             Role = "Doctor"
                         },
                         new
@@ -273,7 +315,7 @@ namespace BookADoc.Api.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "patient1@bookadoc.com",
                             Name = "Patient 1",
-                            PasswordHash = "$2a$11$8wRoIYdqewj1LrPh1bokPuGDcQ2wDHOkIIvcIRD1QmPFPIalnOoga",
+                            PasswordHash = "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq",
                             Role = "Patient"
                         },
                         new
@@ -282,7 +324,7 @@ namespace BookADoc.Api.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "patient2@bookadoc.com",
                             Name = "Patient 2",
-                            PasswordHash = "$2a$11$IOm22jg767rLguMxF.1OwOuehNkiupMdS/zZy6xw97TZd7TWq9QgS",
+                            PasswordHash = "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq",
                             Role = "Patient"
                         });
                 });
@@ -290,20 +332,20 @@ namespace BookADoc.Api.Migrations
             modelBuilder.Entity("BookADoc.Api.Models.Appointment", b =>
                 {
                     b.HasOne("BookADoc.Api.Models.AvailabilitySlot", "AvailabilitySlot")
-                        .WithOne("Appointment")
-                        .HasForeignKey("BookADoc.Api.Models.Appointment", "AvailabilitySlotId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .WithMany("Appointments")
+                        .HasForeignKey("AvailabilitySlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("BookADoc.Api.Models.User", "User")
+                    b.HasOne("BookADoc.Api.Models.PatientProfile", "PatientProfile")
                         .WithMany("Appointments")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PatientProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("AvailabilitySlot");
 
-                    b.Navigation("User");
+                    b.Navigation("PatientProfile");
                 });
 
             modelBuilder.Entity("BookADoc.Api.Models.AvailabilitySlot", b =>
@@ -311,7 +353,7 @@ namespace BookADoc.Api.Migrations
                     b.HasOne("BookADoc.Api.Models.DoctorProfile", "DoctorProfile")
                         .WithMany("AvailabilitySlots")
                         .HasForeignKey("DoctorProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("DoctorProfile");
@@ -322,13 +364,13 @@ namespace BookADoc.Api.Migrations
                     b.HasOne("BookADoc.Api.Models.Specialization", "Specialization")
                         .WithMany()
                         .HasForeignKey("SpecializationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("BookADoc.Api.Models.User", "User")
                         .WithOne("DoctorProfile")
                         .HasForeignKey("BookADoc.Api.Models.DoctorProfile", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Specialization");
@@ -336,9 +378,20 @@ namespace BookADoc.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BookADoc.Api.Models.PatientProfile", b =>
+                {
+                    b.HasOne("BookADoc.Api.Models.User", "User")
+                        .WithOne("PatientProfile")
+                        .HasForeignKey("BookADoc.Api.Models.PatientProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BookADoc.Api.Models.AvailabilitySlot", b =>
                 {
-                    b.Navigation("Appointment");
+                    b.Navigation("Appointments");
                 });
 
             modelBuilder.Entity("BookADoc.Api.Models.DoctorProfile", b =>
@@ -346,12 +399,18 @@ namespace BookADoc.Api.Migrations
                     b.Navigation("AvailabilitySlots");
                 });
 
-            modelBuilder.Entity("BookADoc.Api.Models.User", b =>
+            modelBuilder.Entity("BookADoc.Api.Models.PatientProfile", b =>
                 {
                     b.Navigation("Appointments");
-
-                    b.Navigation("DoctorProfile");
                 });
+
+            modelBuilder.Entity("BookADoc.Api.Models.User", b =>
+                {
+                    b.Navigation("DoctorProfile");
+
+                    b.Navigation("PatientProfile");
+                });
+#pragma warning restore 612, 618
         }
     }
 }

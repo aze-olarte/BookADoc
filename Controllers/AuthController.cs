@@ -2,10 +2,9 @@ using BookADoc.Api.DTOs.Auth;
 using BookADoc.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using FluentValidation;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using BookADoc.Api.Models;
-using Microsoft.AspNetCore.Http.HttpResults;
+using BookADoc.Api.Extensions;
 
 namespace BookADoc.Api.Controllers;
 
@@ -51,7 +50,7 @@ public class AuthController : ControllerBase
   public async Task<IActionResult> Me(
   )
   {
-    var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    var userId = User.GetUserId();
     var user = await _authService.GetCurrentUser(userId);
     if(user == null) return NotFound();
     return Ok(user);

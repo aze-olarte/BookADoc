@@ -4,6 +4,7 @@ using BookADoc.Api.Models;
 using BookADoc.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using BookADoc.Api.Extensions;
 
 namespace BookADoc.Api.Controllers; 
 
@@ -31,8 +32,10 @@ public class AppointmentController: ControllerBase
   [Authorize()]
   public async Task<IActionResult> GetMyAppointments()
   {
-    var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-    var result = await _appointmentService.GetMyAppointments(userId);
+    var role = User.FindFirstValue(ClaimTypes.Role)!;
+    var profileId = role == "Doctor" ? User.GetDoctorProfileId() : User.GetPatientProfileId();
+    if (profileId == null) return Forbid();
+    var result = await _appointmentService.GetMyAppointments(profileId.Value, role);
     return Ok(result);
   }
 
@@ -52,8 +55,9 @@ public class AppointmentController: ControllerBase
   [Authorize(Policy = "PatientOnly")]
   public async Task<IActionResult> AddAppointment(CreateAppointmentDto dto)
   {
-    var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-    var result = await _appointmentService.AddAppointment(dto, userId);
+    var profileId = User.GetPatientProfileId();
+    if (profileId == null) return Forbid();
+    var result = await _appointmentService.AddAppointment(dto, profileId.Value);
 
     if(result == null) throw new ConflictException("Slot does not exist or is already booked.");
     return Ok(result);
@@ -64,8 +68,9 @@ public class AppointmentController: ControllerBase
   public async Task<IActionResult> UpdateStatus(int id, UpdateAppointmentStatusDto dto)
   {
     var role = User.FindFirstValue(ClaimTypes.Role)!;
-    var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-    var result = await _appointmentService.UpdateStatus(id, dto, role, userId);
+    var profileId = role == "Doctor" ? User.GetDoctorProfileId() : User.GetPatientProfileId();
+    if (profileId == null) return Forbid();
+    var result = await _appointmentService.UpdateStatus(id, dto, role, profileId.Value);
     if (result == false) throw new ConflictException("Invalid status update.");
     return NoContent();
   }

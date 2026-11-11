@@ -1,13 +1,15 @@
-using BookADoc.Api.Models;
-using BookADoc.Api.DTOs.Auth;
-using BookADoc.Api.Data;
-using Microsoft.EntityFrameworkCore;
 using System.IdentityModel.Tokens.Jwt;
-using System.Text;
-using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
+using System.Text;
+using BookADoc.Api.Data;
 using BookADoc.Api.DTOs;
+using BookADoc.Api.DTOs.Auth;
 using BookADoc.Api.DTOs.Specialization;
+using BookADoc.Api.Models;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 namespace BookADoc.Api.Services;
 
@@ -22,157 +24,152 @@ public class AuthService
     _context = context;
   }
 
-  private string GenerateToken(User user, DoctorProfile? doctorProfile = null)
+  private string GenerateToken(User user)
   {
     var secret = _configuration["Jwt:Secret"] ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
     var expiryHours = _configuration["Jwt:ExpiryHours"] ?? throw new InvalidOperationException("Jwt:ExpiryHours is not configured");
-    var key = Encoding.UTF8.GetBytes(secret);
 
     var claims = new List<Claim>
     {
-        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new Claim(ClaimTypes.Email, user.Email),
-        new Claim(ClaimTypes.Role, user.Role.ToString())
+      new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+      new(ClaimTypes.Email, user.Email),
+      new(ClaimTypes.Role, user.Role.ToString())
     };
 
-    if (doctorProfile != null)
-    {
-      claims.Add(new Claim("doctorProfileId", doctorProfile.Id.ToString()));
-    }
+    if (user.DoctorProfile != null)
+      claims.Add(new Claim("doctorProfileId", user.DoctorProfile.Id.ToString()));
+    if (user.PatientProfile != null)
+      claims.Add(new Claim("patientProfileId", user.PatientProfile.Id.ToString()));
 
     var tokenDescriptor = new SecurityTokenDescriptor
     {
       Subject = new ClaimsIdentity(claims),
       Expires = DateTime.UtcNow.AddHours(int.Parse(expiryHours)),
+      Issuer = _configuration["Jwt:Issuer"],        // needed once ValidateIssuer = true
+      Audience = _configuration["Jwt:Audience"],    // needed once ValidateAudience = true
       SigningCredentials = new SigningCredentials(
-        new SymmetricSecurityKey(key),
-        SecurityAlgorithms.HmacSha256Signature
-      )
+        new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+        SecurityAlgorithms.HmacSha256Signature)
     };
 
-    var tokenHandler = new JwtSecurityTokenHandler();
-    var token = tokenHandler.CreateToken(tokenDescriptor);
-    return tokenHandler.WriteToken(token);
+    var handler = new JwtSecurityTokenHandler();
+    return handler.WriteToken(handler.CreateToken(tokenDescriptor));
   }
+
+  // One place builds the response, so Register and Login always match
+  private AuthResponseDto BuildResponse(User user) => new()
+  {
+    Id = user.Id,
+    Token = GenerateToken(user),
+    Name = user.Name,
+    Email = user.Email,
+    Role = user.Role.ToString(),
+    DoctorProfileId = user.DoctorProfile?.Id,
+    PatientProfileId = user.PatientProfile?.Id
+  };
 
   public async Task<AuthResponseDto?> Register(RegisterDto dto)
   {
+    var email = dto.Email.Trim().ToLowerInvariant();
 
-    var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.Email.ToLower());
-    if (existingUser != null)
-    {
-      return null;
-    }
+    if (await _context.Users.AnyAsync(u => u.Email == email))
+      return null;                                   // duplicate email
 
     var user = new User
     {
-      Name = dto.Name,
-      Email = dto.Email,
+      Name = dto.Name.Trim(),
+      Email = email,
       Role = dto.Role,
-      PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password)
+      PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+      CreatedAt = DateTime.UtcNow
     };
 
-    _context.Users.Add(user);
-    await _context.SaveChangesAsync();
-
-    var token = "";
-
-    if (user.Role.ToString() == "Doctor")
+    switch (dto.Role)
     {
-      var doctorProfile = new DoctorProfile
-      {
-        UserId = user.Id,
-        LicenseNumber = dto.LicenseNumber ?? string.Empty,
-        ConsultationFee = dto.ConsultationFee ?? 0,
-        SpecializationId = dto.SpecializationId ?? 0
-      };
+      case Role.Doctor:
+        if (!await _context.Specializations.AnyAsync(s => s.Id == dto.SpecializationId))
+          throw new ValidationException("Specialization does not exist.");
 
-      _context.DoctorProfiles.Add(doctorProfile);
+        user.DoctorProfile = new DoctorProfile
+        {
+          LicenseNumber = dto.LicenseNumber!,   
+          ConsultationFee = dto.ConsultationFee!.Value,
+          SpecializationId = dto.SpecializationId!.Value,
+          Bio = dto.Bio
+        };
+        break;
+
+      case Role.Patient:
+        user.PatientProfile = new PatientProfile();
+        break;
+
+      default:
+        throw new ValidationException("Role must be Patient or Doctor.");
+    }
+
+    _context.Users.Add(user);                         // the profile is saved with it, in one transaction
+
+    try
+    {
       await _context.SaveChangesAsync();
-      token = GenerateToken(user, doctorProfile);
     }
-    else
+    catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
     {
-      token = GenerateToken(user);
+      return null;                                    // lost a race on email (or license number)
     }
 
-    return new AuthResponseDto
-    {
-      Token = token,
-      Name = user.Name,
-      Email = user.Email,
-      Role = user.Role.ToString()
-    };
+    return BuildResponse(user);
   }
 
   public async Task<AuthResponseDto?> Login(LoginDto dto)
   {
-    var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.Email.ToLower());
+    var email = dto.Email.Trim().ToLowerInvariant();
 
-    if (existingUser == null) return null;
+    var user = await _context.Users
+      .AsNoTracking()
+      .Include(u => u.DoctorProfile)
+      .Include(u => u.PatientProfile)
+      .FirstOrDefaultAsync(u => u.Email == email);
 
-    var hashedPassword = existingUser.PasswordHash;
-    var inputPassword = dto.Password;
-    bool isVerified = BCrypt.Net.BCrypt.Verify(inputPassword, hashedPassword);
+    if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+      return null;
 
-    if (!isVerified) return null;
-
-    var token = "";
-    var doctorProfileId = 0;
-
-    if (existingUser.Role == Role.Doctor)
-    {
-      var doctorProfile = await _context.DoctorProfiles.FirstOrDefaultAsync(d => d.UserId == existingUser.Id);
-      if (doctorProfile != null)
-      {
-        doctorProfileId = doctorProfile.Id;
-      }
-      token = GenerateToken(existingUser, doctorProfile);
-    }
-    else
-    {
-      token = GenerateToken(existingUser);
-    }
-
-    return new AuthResponseDto
-    {
-      Id = existingUser.Id,
-      Token = token,
-      Name = existingUser.Name,
-      Email = existingUser.Email,
-      Role = existingUser.Role.ToString(),
-      DoctorProfileId = doctorProfileId
-    };
+    return BuildResponse(user);
   }
 
   public async Task<UserResponseDto?> GetCurrentUser(int userId)
   {
-    var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+    var user = await _context.Users
+      .AsNoTracking()
+      .Include(u => u.DoctorProfile).ThenInclude(d => d!.Specialization)
+      .Include(u => u.PatientProfile)
+      .FirstOrDefaultAsync(u => u.Id == userId);
+
     if (user == null) return null;
 
-    var userResponse = new UserResponseDto
+    var response = new UserResponseDto
     {
       Id = user.Id,
       Name = user.Name,
       Email = user.Email,
       Role = user.Role.ToString(),
-      CreatedAt = user.CreatedAt
+      CreatedAt = user.CreatedAt,
+      DoctorProfileId = user.DoctorProfile?.Id,
+      PatientProfileId = user.PatientProfile?.Id
     };
 
-    var doctorData = await _context.DoctorProfiles.Include(u => u.Specialization).FirstOrDefaultAsync(u => u.UserId == userId);
-    if (doctorData != null)
+    if (user.DoctorProfile is { } d)
     {
-      userResponse.LicenseNumber = doctorData.LicenseNumber;
-      userResponse.ConsultationFee = doctorData.ConsultationFee;
-      userResponse.Bio = doctorData.Bio;
-      userResponse.Specialization = new SpecializationResponseDto
+      response.LicenseNumber = d.LicenseNumber;
+      response.ConsultationFee = d.ConsultationFee;
+      response.Bio = d.Bio;
+      response.Specialization = new SpecializationResponseDto
       {
-        Id = doctorData.Specialization.Id,
-        Name = doctorData.Specialization.Name
+        Id = d.Specialization.Id,
+        Name = d.Specialization.Name
       };
     }
 
-    return userResponse;
+    return response;
   }
 }
-

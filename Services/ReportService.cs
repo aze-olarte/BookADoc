@@ -18,8 +18,8 @@ public class ReportService
   {
       Id = appointment.Id, 
       SlotId = appointment.AvailabilitySlotId, 
-      UserId = appointment.UserId, 
-      PatientName = appointment.User.Name, 
+      PatientProfileId = appointment.PatientProfileId, 
+      PatientName = appointment.PatientProfile.User.Name, 
       DoctorName = appointment.AvailabilitySlot.DoctorProfile.User.Name, 
       Specialization = appointment.AvailabilitySlot.DoctorProfile.Specialization.Name, 
       Date = appointment.AvailabilitySlot.Date, 
@@ -34,7 +34,8 @@ public class ReportService
   public async Task<AppointmentReportDto> GetAppointmentReport()
   {
     var appointments = await _context.Appointments
-      .Include(a => a.User)
+      .Include(a => a.PatientProfile)
+        .ThenInclude(a => a.User)
       .Include(a => a.AvailabilitySlot) 
         .ThenInclude(a => a.DoctorProfile) 
         .ThenInclude(d => d.Specialization) 

@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookADoc.Api.DTOs.AvailabilitySlot;
 
-public class UpdateAvailabilitySlotDtoValidator : AbstractValidator<UpdateAvailabilitySlotDto>
+public class AvailabilitySlotDtoValidator : AbstractValidator<AvailabilitySlotDto>
 {
-  public UpdateAvailabilitySlotDtoValidator()
+  public AvailabilitySlotDtoValidator()
   {
     RuleFor(x => x.Date)
       .NotEmpty().WithMessage("Date is required.")

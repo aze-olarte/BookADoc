@@ -1,8 +1,8 @@
 using BookADoc.Api.Models;
 using FluentValidation;
-namespace BookADoc.Api.DTOs.Auth; 
+namespace BookADoc.Api.DTOs.Auth;
 
-public class RegisterDtoValidator: AbstractValidator<RegisterDto>
+public class RegisterDtoValidator : AbstractValidator<RegisterDto>
 {
   public RegisterDtoValidator()
   {
@@ -20,8 +20,10 @@ public class RegisterDtoValidator: AbstractValidator<RegisterDto>
       .Matches("[A-Z]").WithMessage("Password must contain at least least one uppercase character")
       .Matches("[0-9]").WithMessage("Password must contain at least one number.");
 
-    RuleFor(x => x.Role) 
-      .IsInEnum().WithMessage("Invalid role");
+    RuleFor(x => x.Role)
+      .IsInEnum().WithMessage("Invalid role")
+      .Must(r => r == Role.Patient || r == Role.Doctor)
+      .WithMessage("Role must be Patient or Doctor.");
 
     RuleFor(x => x.LicenseNumber)
       .NotEmpty().WithMessage("License number is required for Doctors.")

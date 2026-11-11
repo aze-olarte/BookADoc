@@ -47,7 +47,6 @@ public class DoctorService
   private static DoctorResponseDto MapToDto(DoctorProfile doctor) => new DoctorResponseDto
   {
     Id = doctor.Id,
-    UserId = doctor.User.Id,
     Name = doctor.User.Name,
     Email = doctor.User.Email,
     LicenseNumber = doctor.LicenseNumber,
@@ -71,47 +70,54 @@ public class DoctorService
     }
   };
 
-    public async Task<List<AvailabilitySlotResponseDto>> GetSlotsByDoctor (int doctorProfileId, DateOnly? fromDate = null, DateOnly? toDate = null)
+  public async Task<List<AvailabilitySlotResponseDto>> GetSlotsByDoctor(int doctorProfileId, DateOnly? fromDate = null, DateOnly? toDate = null)
   {
+    var now = DateTime.Now;
+    var today = DateOnly.FromDateTime(now);
+    var timeNow = TimeOnly.FromDateTime(now);
+
     var query = _context.AvailabilitySlots
-        .Where(s => s.DoctorProfileId == doctorProfileId);
+        .Where(s => s.DoctorProfileId == doctorProfileId)
+        .Where(s => s.Date > today || (s.Date == today && s.StartTime > timeNow));
+
 
     if (fromDate.HasValue)
-        query = query.Where(s => s.Date >= fromDate.Value);
+      query = query.Where(s => s.Date >= fromDate.Value);
 
     if (toDate.HasValue)
-        query = query.Where(s => s.Date <= toDate.Value);
+      query = query.Where(s => s.Date <= toDate.Value);
 
     var slots = await query.ToListAsync();
 
     return slots.Select(s => new AvailabilitySlotResponseDto
     {
       Id = s.Id,
-      Date = s.Date, 
-      StartTime = s.StartTime, 
-      EndTime = s.EndTime, 
-      IsBooked = s.IsBooked, 
-      DoctorProfileId = s.DoctorProfileId
+      Date = s.Date,
+      StartTime = s.StartTime,
+      EndTime = s.EndTime,
+      DoctorProfileId = s.DoctorProfileId,
+      IsBooked = s.Appointments.Any(a => a.Status != AppointmentStatus.Cancelled),
+
     }).ToList();
   }
 
-  public async Task<AvailabilitySlotResponseDto?> AddSlot(CreateAvailabilitySlotDto dto, int doctorProfileId)
+  public async Task<AvailabilitySlotResponseDto?> AddSlot(AvailabilitySlotDto dto, int doctorProfileId)
   {
 
-    var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => 
+    var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u =>
       u.DoctorProfileId == doctorProfileId &&
-      u.Date == dto.Date && 
+      u.Date == dto.Date &&
       u.StartTime == dto.StartTime
     );
 
-    if(existingSlot != null) return null;
+    if (existingSlot != null) return null;
 
 
     var newSlot = new AvailabilitySlot
     {
       Date = dto.Date,
       DoctorProfileId = doctorProfileId,
-      StartTime = dto.StartTime, 
+      StartTime = dto.StartTime,
       EndTime = dto.EndTime
     };
 
@@ -123,27 +129,31 @@ public class DoctorService
       Id = newSlot.Id,
       Date = dto.Date,
       DoctorProfileId = doctorProfileId,
-      StartTime = dto.StartTime, 
+      StartTime = dto.StartTime,
       EndTime = dto.EndTime
     };
   }
-  
-    public async Task<OperationResult?> UpdateSlot(UpdateAvailabilitySlotDto dto, int doctorProfileId)
+
+  public async Task<OperationResult?> UpdateSlot(AvailabilitySlotDto dto, int doctorProfileId)
   {
 
     var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == dto.Id);
 
-    if(existingSlot == null ) return OperationResult.NotFound;
-    if(existingSlot.IsBooked) return OperationResult.HasDependencies;
+    if (existingSlot == null) return OperationResult.NotFound;
 
-    var existingDate = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => 
+    var hasNoDependencies = existingSlot.Appointments.All(a => a.Status == AppointmentStatus.Cancelled);
+
+    if (!hasNoDependencies)
+      return OperationResult.HasDependencies;
+
+    var existingDate = await _context.AvailabilitySlots.FirstOrDefaultAsync(u =>
       u.DoctorProfileId == doctorProfileId &&
-      u.Date == dto.Date && 
-      u.Id != dto.Id && 
+      u.Date == dto.Date &&
+      u.Id != dto.Id &&
       u.StartTime == dto.StartTime
       );
 
-    if(existingDate != null) return null;
+    if (existingDate != null) return null;
 
     existingSlot.Date = dto.Date;
     existingSlot.StartTime = dto.StartTime;
@@ -159,11 +169,15 @@ public class DoctorService
   {
     var slot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == slotId);
 
-    if(slot == null )return OperationResult.NotFound;
-    if(slot.IsBooked) return OperationResult.HasDependencies;
+    if (slot == null) return OperationResult.NotFound;
+
+    var hasNoDependencies = slot.Appointments.All(a => a.Status == AppointmentStatus.Cancelled);
+
+    if (!hasNoDependencies)
+      return OperationResult.HasDependencies;
 
     _context.AvailabilitySlots.Remove(slot);
-    await _context.SaveChangesAsync(); 
+    await _context.SaveChangesAsync();
     return OperationResult.Success;
   }
 }

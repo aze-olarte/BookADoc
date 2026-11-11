@@ -6,9 +6,8 @@ public class AvailabilitySlot
   public DateOnly Date{get;set;}
   public TimeOnly StartTime{get;set;}
   public TimeOnly EndTime{get;set;}
-  public bool IsBooked{get;set;}
 
   public int DoctorProfileId{get;set;}
   public DoctorProfile DoctorProfile{get;set;}=null!;
-  public Appointment? Appointment{get;set;}
+  public ICollection<Appointment> Appointments{get;set;} = new List<Appointment>();
 }

@@ -5,6 +5,5 @@ namespace BookADoc.Api.DTOs.Appointment;
 
 public class UpdateAppointmentStatusDto
 {
-  [JsonConverter(typeof(JsonStringEnumConverter))]
   public AppointmentStatus Status {get;set;}
 }

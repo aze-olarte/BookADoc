@@ -20,7 +20,7 @@ namespace BookADoc.Api.Migrations
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    Name = table.Column<string>(type: "text", nullable: false)
+                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -33,10 +33,10 @@ namespace BookADoc.Api.Migrations
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    Name = table.Column<string>(type: "text", nullable: false),
-                    Email = table.Column<string>(type: "text", nullable: false),
+                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Email = table.Column<string>(type: "character varying(254)", maxLength: 254, nullable: false),
                     PasswordHash = table.Column<string>(type: "text", nullable: false),
-                    Role = table.Column<string>(type: "text", nullable: false),
+                    Role = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
@@ -50,8 +50,8 @@ namespace BookADoc.Api.Migrations
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    LicenseNumber = table.Column<string>(type: "text", nullable: false),
-                    Bio = table.Column<string>(type: "text", nullable: true),
+                    LicenseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Bio = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
                     ConsultationFee = table.Column<decimal>(type: "numeric(10,2)", precision: 10, scale: 2, nullable: false),
                     UserId = table.Column<int>(type: "integer", nullable: false),
                     SpecializationId = table.Column<int>(type: "integer", nullable: false)
@@ -64,13 +64,32 @@ namespace BookADoc.Api.Migrations
                         column: x => x.SpecializationId,
                         principalTable: "Specializations",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_DoctorProfiles_Users_UserId",
                         column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PatientProfiles",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    UserId = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PatientProfiles", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PatientProfiles_Users_UserId",
+                        column: x => x.UserId,
+                        principalTable: "Users",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -82,7 +101,6 @@ namespace BookADoc.Api.Migrations
                     Date = table.Column<DateOnly>(type: "date", nullable: false),
                     StartTime = table.Column<TimeOnly>(type: "time without time zone", nullable: false),
                     EndTime = table.Column<TimeOnly>(type: "time without time zone", nullable: false),
-                    IsBooked = table.Column<bool>(type: "boolean", nullable: false),
                     DoctorProfileId = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
@@ -93,7 +111,7 @@ namespace BookADoc.Api.Migrations
                         column: x => x.DoctorProfileId,
                         principalTable: "DoctorProfiles",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -102,12 +120,12 @@ namespace BookADoc.Api.Migrations
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    Reason = table.Column<string>(type: "text", nullable: true),
-                    Notes = table.Column<string>(type: "text", nullable: true),
+                    Reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     BookedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UserId = table.Column<int>(type: "integer", nullable: false),
+                    PatientProfileId = table.Column<int>(type: "integer", nullable: false),
                     AvailabilitySlotId = table.Column<int>(type: "integer", nullable: false),
-                    Status = table.Column<string>(type: "text", nullable: false)
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -117,13 +135,13 @@ namespace BookADoc.Api.Migrations
                         column: x => x.AvailabilitySlotId,
                         principalTable: "AvailabilitySlots",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_Appointments_Users_UserId",
-                        column: x => x.UserId,
-                        principalTable: "Users",
+                        name: "FK_Appointments_PatientProfiles_PatientProfileId",
+                        column: x => x.PatientProfileId,
+                        principalTable: "PatientProfiles",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.InsertData(
@@ -141,11 +159,11 @@ namespace BookADoc.Api.Migrations
                 columns: new[] { "Id", "CreatedAt", "Email", "Name", "PasswordHash", "Role" },
                 values: new object[,]
                 {
-                    { 1, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "admin@bookadoc.com", "Admin", "$2a$11$PdawigX/gX/rWPnFwPFmiOIL0ul/o4QSgF2/hmzBrQDLiJ0Y0/ize", "Admin" },
-                    { 2, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "doctor1@bookadoc.com", "Doctor 1", "$2a$11$xE01a.2D6VsjMOzqKMN9AOatHEd55xej750hAKD8gZJqsIUaL8ceK", "Doctor" },
-                    { 3, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "doctor2@bookadoc.com", "Doctor 2", "$2a$11$3HJjhcFXX8jYnI8CDR0oMeGp7rGEpw.jM.woRilGY.Qhct6o4jU9.", "Doctor" },
-                    { 4, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "patient1@bookadoc.com", "Patient 1", "$2a$11$8wRoIYdqewj1LrPh1bokPuGDcQ2wDHOkIIvcIRD1QmPFPIalnOoga", "Patient" },
-                    { 5, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "patient2@bookadoc.com", "Patient 2", "$2a$11$IOm22jg767rLguMxF.1OwOuehNkiupMdS/zZy6xw97TZd7TWq9QgS", "Patient" }
+                    { 1, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "admin@bookadoc.com", "Admin", "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq", "Admin" },
+                    { 2, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "doctor1@bookadoc.com", "Doctor 1", "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq", "Doctor" },
+                    { 3, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "doctor2@bookadoc.com", "Doctor 2", "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq", "Doctor" },
+                    { 4, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "patient1@bookadoc.com", "Patient 1", "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq", "Patient" },
+                    { 5, new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "patient2@bookadoc.com", "Patient 2", "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq", "Patient" }
                 });
 
             migrationBuilder.InsertData(
@@ -158,30 +176,46 @@ namespace BookADoc.Api.Migrations
                 });
 
             migrationBuilder.InsertData(
-                table: "AvailabilitySlots",
-                columns: new[] { "Id", "Date", "DoctorProfileId", "EndTime", "IsBooked", "StartTime" },
+                table: "PatientProfiles",
+                columns: new[] { "Id", "UserId" },
                 values: new object[,]
                 {
-                    { 1, new DateOnly(2026, 4, 1), 1, new TimeOnly(10, 0, 0), false, new TimeOnly(9, 0, 0) },
-                    { 2, new DateOnly(2026, 4, 1), 1, new TimeOnly(12, 0, 0), false, new TimeOnly(11, 0, 0) },
-                    { 3, new DateOnly(2026, 4, 1), 2, new TimeOnly(14, 0, 0), false, new TimeOnly(13, 0, 0) }
+                    { 1, 4 },
+                    { 2, 5 }
+                });
+
+            migrationBuilder.InsertData(
+                table: "AvailabilitySlots",
+                columns: new[] { "Id", "Date", "DoctorProfileId", "EndTime", "StartTime" },
+                values: new object[,]
+                {
+                    { 1, new DateOnly(2027, 1, 4), 1, new TimeOnly(10, 0, 0), new TimeOnly(9, 0, 0) },
+                    { 2, new DateOnly(2027, 1, 4), 1, new TimeOnly(12, 0, 0), new TimeOnly(11, 0, 0) },
+                    { 3, new DateOnly(2027, 1, 4), 2, new TimeOnly(14, 0, 0), new TimeOnly(13, 0, 0) }
                 });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Appointments_AvailabilitySlotId",
                 table: "Appointments",
                 column: "AvailabilitySlotId",
+                unique: true,
+                filter: "\"Status\" <> 'Cancelled'");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Appointments_PatientProfileId",
+                table: "Appointments",
+                column: "PatientProfileId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AvailabilitySlots_DoctorProfileId_Date_StartTime",
+                table: "AvailabilitySlots",
+                columns: new[] { "DoctorProfileId", "Date", "StartTime" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Appointments_UserId",
-                table: "Appointments",
-                column: "UserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_AvailabilitySlots_DoctorProfileId_StartTime_Date",
-                table: "AvailabilitySlots",
-                columns: new[] { "DoctorProfileId", "StartTime", "Date" },
+                name: "IX_DoctorProfiles_LicenseNumber",
+                table: "DoctorProfiles",
+                column: "LicenseNumber",
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -193,6 +227,18 @@ namespace BookADoc.Api.Migrations
                 name: "IX_DoctorProfiles_UserId",
                 table: "DoctorProfiles",
                 column: "UserId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientProfiles_UserId",
+                table: "PatientProfiles",
+                column: "UserId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Specializations_Name",
+                table: "Specializations",
+                column: "Name",
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -210,6 +256,9 @@ namespace BookADoc.Api.Migrations
 
             migrationBuilder.DropTable(
                 name: "AvailabilitySlots");
+
+            migrationBuilder.DropTable(
+                name: "PatientProfiles");
 
             migrationBuilder.DropTable(
                 name: "DoctorProfiles");

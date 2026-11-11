@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using BookADoc.Api.Models;
+using BookADoc.Api.Extensions;
 
 namespace BookADoc.Api.Controllers;
 
@@ -55,8 +56,8 @@ public class DoctorController : ControllerBase
   [Authorize(Policy = "DoctorOnly")]
   public async Task<IActionResult> AddSlot(
     int doctorProfileId,
-    [FromBody] CreateAvailabilitySlotDto dto,
-    [FromServices] IValidator<CreateAvailabilitySlotDto> validator
+    [FromBody] AvailabilitySlotDto dto,
+    [FromServices] IValidator<AvailabilitySlotDto> validator
   )
   {
     var validationResult = await validator.ValidateAsync(dto);
@@ -71,10 +72,12 @@ public class DoctorController : ControllerBase
   [Authorize(Policy = "DoctorOnly")]
   public async Task<IActionResult> UpdateSlot(
     int doctorProfileId,
-    [FromBody] UpdateAvailabilitySlotDto dto,
-    [FromServices] IValidator<UpdateAvailabilitySlotDto> validator
+    [FromBody] AvailabilitySlotDto dto,
+    [FromServices] IValidator<AvailabilitySlotDto> validator
   )
   {
+    if (User.GetDoctorProfileId() != doctorProfileId) return Forbid(); 
+
     var validationResult = await validator.ValidateAsync(dto);
     if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
 
@@ -97,7 +100,7 @@ public class DoctorController : ControllerBase
 
     if(role == "Doctor")
     {
-      var doctorProfileId = int.Parse(User.FindFirstValue("doctorProfileId")!);
+      var doctorProfileId = User.GetDoctorProfileId();
       if (id != doctorProfileId) return Forbid();
     }
 
