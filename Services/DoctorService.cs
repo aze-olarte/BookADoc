@@ -135,36 +135,6 @@ public class DoctorService
     };
   }
 
-  public async Task<OperationResult?> UpdateSlot(AvailabilitySlotDto dto, int doctorProfileId)
-  {
-
-    var existingSlot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == dto.Id);
-
-    if (existingSlot == null) return OperationResult.NotFound;
-
-    var hasNoDependencies = existingSlot.Appointments.All(a => a.Status == AppointmentStatus.Cancelled);
-
-    if (!hasNoDependencies)
-      return OperationResult.HasDependencies;
-
-    var existingDate = await _context.AvailabilitySlots.FirstOrDefaultAsync(u =>
-      u.DoctorProfileId == doctorProfileId &&
-      u.Date == dto.Date &&
-      u.Id != dto.Id &&
-      u.StartTime == dto.StartTime
-      );
-
-    if (existingDate != null) return null;
-
-    existingSlot.Date = dto.Date;
-    existingSlot.StartTime = dto.StartTime;
-    existingSlot.EndTime = dto.EndTime;
-
-    _context.AvailabilitySlots.Update(existingSlot);
-    await _context.SaveChangesAsync();
-
-    return OperationResult.Success;
-  }
 
   public async Task<OperationResult> RemoveSlot(int slotId)
   {

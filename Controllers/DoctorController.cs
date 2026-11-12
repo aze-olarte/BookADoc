@@ -68,30 +68,6 @@ public class DoctorController : ControllerBase
     return Ok(result);
   }
 
-  [HttpPut("{doctorProfileId}/slots")]
-  [Authorize(Policy = "DoctorOnly")]
-  public async Task<IActionResult> UpdateSlot(
-    int doctorProfileId,
-    [FromBody] AvailabilitySlotDto dto,
-    [FromServices] IValidator<AvailabilitySlotDto> validator
-  )
-  {
-    if (User.GetDoctorProfileId() != doctorProfileId) return Forbid(); 
-
-    var validationResult = await validator.ValidateAsync(dto);
-    if(!validationResult.IsValid) throw new ValidationException(validationResult.Errors);
-
-    var result = await _doctorService.UpdateSlot(dto, doctorProfileId);
-
-    return result switch
-    {
-      OperationResult.NotFound => NotFound(), 
-      OperationResult.HasDependencies => Conflict("Cannot update - this slot has been booked."),
-      null => throw new ConflictException("A slot already exists for this date and time."),
-      _ => NoContent()
-    };
-  }
-
   [HttpDelete("{id}/slots/{slotId}")]
   [Authorize(Policy = "DoctorOnly")]
   public async Task<IActionResult> RemoveSlot(int id, int slotId)
