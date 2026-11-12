@@ -96,16 +96,8 @@ public class DoctorController : ControllerBase
   [Authorize(Policy = "DoctorOnly")]
   public async Task<IActionResult> RemoveSlot(int id, int slotId)
   {
-    var role = User.FindFirstValue(ClaimTypes.Role);
-
-    if(role == "Doctor")
-    {
-      var doctorProfileId = User.GetDoctorProfileId();
-      if (id != doctorProfileId) return Forbid();
-    }
-
+    if (id != User.GetDoctorProfileId()) return Forbid();
     var result = await _doctorService.RemoveSlot(slotId);
-
 
     return result switch
     {

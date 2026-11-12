@@ -168,15 +168,16 @@ public class DoctorService
 
   public async Task<OperationResult> RemoveSlot(int slotId)
   {
-    var slot = await _context.AvailabilitySlots.FirstOrDefaultAsync(u => u.Id == slotId);
+    var slot = await _context.AvailabilitySlots
+        .Include(s => s.Appointments)
+        .FirstOrDefaultAsync(s => s.Id == slotId);
 
     if (slot == null) return OperationResult.NotFound;
 
-    var hasNoDependencies = slot.Appointments.All(a => a.Status == AppointmentStatus.Cancelled);
-
-    if (!hasNoDependencies)
+    if (slot.Appointments.Any(a => a.Status != AppointmentStatus.Cancelled))
       return OperationResult.HasDependencies;
 
+    _context.Appointments.RemoveRange(slot.Appointments);
     _context.AvailabilitySlots.Remove(slot);
     await _context.SaveChangesAsync();
     return OperationResult.Success;
@@ -186,15 +187,15 @@ public class DoctorService
   {
     return await _context.Appointments
       .AsNoTracking()
-      .Where(a => a.AvailabilitySlot.DoctorProfileId == doctorProfileId 
+      .Where(a => a.AvailabilitySlot.DoctorProfileId == doctorProfileId
         && a.Status != AppointmentStatus.Cancelled)
-      .GroupBy( a => new
+      .GroupBy(a => new
       {
         a.PatientProfileId,
         a.PatientProfile.User.Name,
         a.PatientProfile.User.Email
-      }) 
-      .Select( g => new DoctorPatientDto
+      })
+      .Select(g => new DoctorPatientDto
       {
         PatientProfileId = g.Key.PatientProfileId,
         Name = g.Key.Name,
