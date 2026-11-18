@@ -2,6 +2,7 @@ using BookADoc.Api.Data;
 using BookADoc.Api.DTOs.Appointment;
 using BookADoc.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BookADoc.Api.Services;
 
@@ -113,8 +114,21 @@ public class AppointmentService
     };
 
     _context.Appointments.Add(appointment);
-    await _context.SaveChangesAsync();
 
+    try
+    {
+      await _context.SaveChangesAsync();
+    }
+    catch (DbUpdateException ex) when (
+      ex.InnerException is PostgresException
+      {
+        SqlState: "23505",
+        ConstraintName: "IX_Appointments_AvailabilitySlotId"
+      }
+    )
+    {
+      return null;
+    }
     return await GetAppointment(appointment.Id);
   }
 

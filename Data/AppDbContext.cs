@@ -56,7 +56,7 @@ public class AppDbContext : DbContext
       e.HasOne(d => d.Specialization)
        .WithMany()
        .HasForeignKey(d => d.SpecializationId)
-       .OnDelete(DeleteBehavior.Restrict);   // can't delete a specialization still in use
+       .OnDelete(DeleteBehavior.Restrict);   
     });
 
     // ---------- AvailabilitySlot ----------
@@ -89,6 +89,7 @@ public class AppDbContext : DbContext
 
       e.HasIndex(a => a.AvailabilitySlotId)
        .IsUnique()
+       .HasDatabaseName("IX_Appointments_ActiveSlot")
        .HasFilter($"\"Status\" <> '{nameof(AppointmentStatus.Cancelled)}'");
 
       e.HasIndex(a => a.PatientProfileId);
