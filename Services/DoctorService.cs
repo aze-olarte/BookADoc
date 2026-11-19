@@ -5,6 +5,7 @@ using BookADoc.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using BookADoc.Api.DTOs.AvailabilitySlot;
 using BookADoc.Api.DTOs;
+using BookADoc.Api.DTOs.Appointment;
 
 namespace BookADoc.Api.Services;
 
@@ -88,18 +89,17 @@ public class DoctorService
     if (toDate.HasValue)
       query = query.Where(s => s.Date <= toDate.Value);
 
-    var slots = await query.ToListAsync();
-
-    return slots.Select(s => new AvailabilitySlotResponseDto
+    return await query.Select(s => new AvailabilitySlotResponseDto
     {
       Id = s.Id,
       Date = s.Date,
       StartTime = s.StartTime,
       EndTime = s.EndTime,
       DoctorProfileId = s.DoctorProfileId,
+      AppointmentId = s.Appointments.Where(a => a.Status != AppointmentStatus.Cancelled).Select(a => a.Id).FirstOrDefault(),
       IsBooked = s.Appointments.Any(a => a.Status != AppointmentStatus.Cancelled),
 
-    }).ToList();
+    }).ToListAsync();
   }
 
   public async Task<AvailabilitySlotResponseDto?> AddSlot(AvailabilitySlotDto dto, int doctorProfileId)
