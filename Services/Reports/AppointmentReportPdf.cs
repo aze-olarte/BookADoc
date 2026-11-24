@@ -23,7 +23,7 @@ public class AppointmentReportPdf
           col.Item().Text("Appointments Report")
       .Bold().FontSize(18);
 
-          col.Item().Text($"Generated: {DateTime.Now:MMM dd, yyyy hh:mm tt}");
+          col.Item().Text($"Generated: {DateTime.UtcNow:MMM dd, yyyy hh:mm tt}");
 
           // ===== SUMMARY =====
           col.Item().PaddingTop(10).Text("Summary").Bold().FontSize(14);

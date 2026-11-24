@@ -74,7 +74,7 @@ public class DoctorService
 
   public async Task<List<AvailabilitySlotResponseDto>> GetSlotsByDoctor(int doctorProfileId, DateOnly? fromDate = null, DateOnly? toDate = null)
   {
-    var now = DateTime.Now;
+    var now = DateTime.UtcNow;
     var today = DateOnly.FromDateTime(now);
     var timeNow = TimeOnly.FromDateTime(now);
 
