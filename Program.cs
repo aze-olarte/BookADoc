@@ -19,7 +19,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngular", 
     policy =>
     {
-        policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod();
+        policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod().AllowCredentials();
     });
 });
 
@@ -47,7 +47,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateIssuer = false,
         ValidateAudience = false,
         ValidateLifetime = true,
-        ClockSkew = TimeSpan.Zero
+        ClockSkew = TimeSpan.FromSeconds(30),
     };
 });
 builder.Services.AddAuthorization(options =>
@@ -59,12 +59,14 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterDtoValidator>();
 
+builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<SpecializationService>();
 builder.Services.AddScoped<DoctorService>();
 builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<PatientService>();
+builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
 QuestPDF.Settings.License = LicenseType.Community;
 
@@ -77,9 +79,9 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
-
 app.UseCors("AllowAngular");
+
+app.UseHttpsRedirection();
 
 app.UseMiddleware<ErrorHandleMiddleware>();
 

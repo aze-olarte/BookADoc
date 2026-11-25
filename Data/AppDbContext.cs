@@ -12,12 +12,23 @@ public class AppDbContext : DbContext
   public DbSet<PatientProfile> PatientProfiles => Set<PatientProfile>();
   public DbSet<AvailabilitySlot> AvailabilitySlots => Set<AvailabilitySlot>();
   public DbSet<Appointment> Appointments => Set<Appointment>();
+  public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
   private const string DemoPasswordHash = "$2a$11$fQKMP0qaapqitT1LgvkUUeH82eakGm4hiE2fuop5nagjgPfF98sjq";
 
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {
     base.OnModelCreating(modelBuilder);
+
+    // ---------- Token ----------
+    modelBuilder.Entity<RefreshToken>(e =>
+    {
+      e.HasIndex(t => t.TokenHash).IsUnique();
+      e.HasOne(t => t.User)
+        .WithMany()
+        .HasForeignKey(t => t.UserId)
+        .OnDelete(DeleteBehavior.Cascade);
+    });
 
     // ---------- User ----------
     modelBuilder.Entity<User>(e =>

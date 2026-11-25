@@ -56,6 +56,7 @@ namespace BookADoc.Api.Migrations
 
                     b.HasIndex("AvailabilitySlotId")
                         .IsUnique()
+                        .HasDatabaseName("IX_Appointments_ActiveSlot")
                         .HasFilter("\"Status\" <> 'Cancelled'");
 
                     b.HasIndex("PatientProfileId");
@@ -329,6 +330,43 @@ namespace BookADoc.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("BookADoc.Api.Models.Appointment", b =>
                 {
                     b.HasOne("BookADoc.Api.Models.AvailabilitySlot", "AvailabilitySlot")
@@ -384,6 +422,17 @@ namespace BookADoc.Api.Migrations
                         .WithOne("PatientProfile")
                         .HasForeignKey("BookADoc.Api.Models.PatientProfile", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RefreshToken", b =>
+                {
+                    b.HasOne("BookADoc.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("User");

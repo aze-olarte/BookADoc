@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using BookADoc.Api.Models;
 using BookADoc.Api.Extensions;
+using Bookadoc.Api.DTOs.Auth;
 
 namespace BookADoc.Api.Controllers;
 
@@ -12,6 +13,7 @@ namespace BookADoc.Api.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
+  private const string RefreshCookie = "refresh_token";
   private readonly AuthService _authService;
   public AuthController(AuthService authService)
   {
@@ -28,7 +30,7 @@ public class AuthController : ControllerBase
 
     var result = await _authService.Register(dto);
     if(result == null) throw new ConflictException("Email is already in use.");
-    return Ok(result);
+    return RespondWithSession(result);
   }
 
   [HttpPost("login")]
@@ -42,7 +44,31 @@ public class AuthController : ControllerBase
 
     var result = await _authService.Login(dto);
     if(result == null) throw new UnauthorizedException("Invalid email or password.");
-    return Ok(result);
+    return RespondWithSession(result);
+  }
+
+  [HttpPost("refresh")]
+  public async Task<IActionResult> Refresh()
+  {
+    var raw = Request.Cookies[RefreshCookie];
+    if(string.IsNullOrEmpty(raw)) return Unauthorized();
+
+    var result = await _authService.Refresh(raw);
+    if(result == null)
+    {
+      ClearRefreshCookie();
+      return Unauthorized();
+    }
+    return RespondWithSession(result);
+  }
+
+  [HttpPost("logout")]
+  public async Task<IActionResult> Logout()
+  {
+    var raw = Request.Cookies[RefreshCookie];
+    if(!string.IsNullOrEmpty(raw)) await _authService.Logout(raw);
+    ClearRefreshCookie();
+    return NoContent();
   }
 
   [HttpGet("me")]
@@ -54,5 +80,26 @@ public class AuthController : ControllerBase
     var user = await _authService.GetCurrentUser(userId);
     if(user == null) return NotFound();
     return Ok(user);
+  }
+
+  private IActionResult RespondWithSession(AuthResult result)
+  {
+    Response.Cookies.Append(RefreshCookie, result.RefreshToken, new CookieOptions
+    {
+      HttpOnly = true,
+      Secure = true,
+      SameSite = SameSiteMode.Lax,
+      Expires = result.RefreshExpiresAt,
+      Path = "/api/auth"
+    });
+    return Ok(result.Response);
+  }
+
+  private void ClearRefreshCookie()
+  {
+    Response.Cookies.Delete(RefreshCookie, new CookieOptions
+    {
+      Path = "/api/auth"
+    });
   }
 }

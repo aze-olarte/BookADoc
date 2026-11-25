@@ -1,6 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
+using Bookadoc.Api.DTOs.Auth;
 using BookADoc.Api.Data;
 using BookADoc.Api.DTOs;
 using BookADoc.Api.DTOs.Auth;
@@ -8,7 +6,6 @@ using BookADoc.Api.DTOs.Specialization;
 using BookADoc.Api.Models;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 namespace BookADoc.Api.Services;
@@ -17,50 +14,19 @@ public class AuthService
 {
   private readonly AppDbContext _context;
   private readonly IConfiguration _configuration;
+  private readonly TokenService _tokens;
 
-  public AuthService(AppDbContext context, IConfiguration configuration)
+  public AuthService(AppDbContext context, IConfiguration configuration, TokenService tokens)
   {
     _configuration = configuration;
     _context = context;
+    _tokens = tokens;
   }
 
-  private string GenerateToken(User user)
-  {
-    var secret = _configuration["Jwt:Secret"] ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
-    var expiryHours = _configuration["Jwt:ExpiryHours"] ?? throw new InvalidOperationException("Jwt:ExpiryHours is not configured");
-
-    var claims = new List<Claim>
-    {
-      new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-      new(ClaimTypes.Email, user.Email),
-      new(ClaimTypes.Role, user.Role.ToString())
-    };
-
-    if (user.DoctorProfile != null)
-      claims.Add(new Claim("doctorProfileId", user.DoctorProfile.Id.ToString()));
-    if (user.PatientProfile != null)
-      claims.Add(new Claim("patientProfileId", user.PatientProfile.Id.ToString()));
-
-    var tokenDescriptor = new SecurityTokenDescriptor
-    {
-      Subject = new ClaimsIdentity(claims),
-      Expires = DateTime.UtcNow.AddHours(int.Parse(expiryHours)),
-      Issuer = _configuration["Jwt:Issuer"],        // needed once ValidateIssuer = true
-      Audience = _configuration["Jwt:Audience"],    // needed once ValidateAudience = true
-      SigningCredentials = new SigningCredentials(
-        new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
-        SecurityAlgorithms.HmacSha256Signature)
-    };
-
-    var handler = new JwtSecurityTokenHandler();
-    return handler.WriteToken(handler.CreateToken(tokenDescriptor));
-  }
-
-  // One place builds the response, so Register and Login always match
   private AuthResponseDto BuildResponse(User user) => new()
   {
     Id = user.Id,
-    Token = GenerateToken(user),
+    Token = _tokens.CreateAccessToken(user),
     Name = user.Name,
     Email = user.Email,
     Role = user.Role.ToString(),
@@ -68,12 +34,29 @@ public class AuthService
     PatientProfileId = user.PatientProfile?.Id
   };
 
-  public async Task<AuthResponseDto?> Register(RegisterDto dto)
+  private (string Raw, DateTime ExpiresAt) AddRefreshToken(int userId)
+  {
+    var raw = _tokens.CreateRefreshToken();
+    var now = DateTime.UtcNow;
+    var expiresAt = now.Add(_tokens.RefreshTokenLifetime);
+
+    _context.RefreshTokens.Add(new RefreshToken
+    {
+      UserId = userId,
+      TokenHash = TokenService.Hash(raw),
+      CreatedAt = now,
+      ExpiresAt = expiresAt
+    });
+
+    return (raw, expiresAt);
+  }
+
+  public async Task<AuthResult?> Register(RegisterDto dto)
   {
     var email = dto.Email.Trim().ToLowerInvariant();
 
     if (await _context.Users.AnyAsync(u => u.Email == email))
-      return null;                                   // duplicate email
+      return null;
 
     var user = new User
     {
@@ -92,7 +75,7 @@ public class AuthService
 
         user.DoctorProfile = new DoctorProfile
         {
-          LicenseNumber = dto.LicenseNumber!,   
+          LicenseNumber = dto.LicenseNumber!,
           ConsultationFee = dto.ConsultationFee!.Value,
           SpecializationId = dto.SpecializationId!.Value,
           Bio = dto.Bio
@@ -107,7 +90,7 @@ public class AuthService
         throw new ValidationException("Role must be Patient or Doctor.");
     }
 
-    _context.Users.Add(user);                         // the profile is saved with it, in one transaction
+    _context.Users.Add(user);
 
     try
     {
@@ -115,13 +98,16 @@ public class AuthService
     }
     catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
     {
-      return null;                                    // lost a race on email (or license number)
+      return null;          
     }
 
-    return BuildResponse(user);
+    var (raw, expiresAt) = AddRefreshToken(user.Id);
+    await _context.SaveChangesAsync();
+
+    return new AuthResult(BuildResponse(user), raw, expiresAt);
   }
 
-  public async Task<AuthResponseDto?> Login(LoginDto dto)
+  public async Task<AuthResult?> Login(LoginDto dto)
   {
     var email = dto.Email.Trim().ToLowerInvariant();
 
@@ -134,9 +120,53 @@ public class AuthService
     if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
       return null;
 
-    return BuildResponse(user);
+    var (raw, expiresAt) = AddRefreshToken(user.Id);
+    await _context.SaveChangesAsync();
+
+    return new AuthResult(BuildResponse(user), raw, expiresAt);
   }
 
+  public async Task<AuthResult?> Refresh(string rawToken)
+  {
+    var hash = TokenService.Hash(rawToken);
+
+    var stored = await _context.RefreshTokens
+      .Include(t => t.User).ThenInclude(u => u.DoctorProfile)
+      .Include(t => t.User).ThenInclude(u => u.PatientProfile)
+      .FirstOrDefaultAsync(t => t.TokenHash == hash);
+
+    if (stored == null) return null;
+
+    if (stored.RevokedAt != null)
+    {
+      await _context.RefreshTokens
+        .Where(t => t.UserId == stored.UserId && t.RevokedAt == null)
+        .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
+      return null;
+    }
+
+    if(stored.ExpiresAt <= DateTime.UtcNow) return null;
+
+    var (raw, expiresAt) = AddRefreshToken(stored.UserId);
+    stored.RevokedAt = DateTime.UtcNow;
+    stored.ReplacedByTokenHash = TokenService.Hash(raw);
+    await _context.SaveChangesAsync();
+
+    return new AuthResult(BuildResponse(stored.User), raw, expiresAt);
+  }
+
+  public async Task Logout(string rawToken)
+  {
+    var hash = TokenService.Hash(rawToken);
+
+    var stored = await _context.RefreshTokens
+      .FirstOrDefaultAsync(t => t.TokenHash == hash && t.RevokedAt == null);
+
+    if(stored == null) return;
+
+    stored.RevokedAt = DateTime.UtcNow;
+    await _context.SaveChangesAsync();
+  }
   public async Task<UserResponseDto?> GetCurrentUser(int userId)
   {
     var user = await _context.Users
