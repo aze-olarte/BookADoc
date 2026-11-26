@@ -104,6 +104,18 @@ public class AppointmentService
 
     if (taken) return null;
 
+    var patientHasSameSlot = await _context.Appointments
+      .AsNoTracking()
+      .AnyAsync(a =>
+        a.PatientProfileId == patientProfileId &&
+        a.Status != AppointmentStatus.Cancelled &&
+        a.AvailabilitySlot.Date == slot.Date &&
+        a.AvailabilitySlot.StartTime < slot.EndTime &&
+        a.AvailabilitySlot.EndTime > slot.StartTime);
+
+    if (patientHasSameSlot)
+      throw new ConflictException("You already have an appointment during this time.");
+
     var appointment = new Appointment
     {
       Reason = dto.Reason,
