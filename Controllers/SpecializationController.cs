@@ -43,7 +43,7 @@ public class SpecializationController : ControllerBase
     return result switch
     {
       OperationResult.NotFound => NotFound(), 
-      OperationResult.HasDependencies => Conflict("Cannot delete - doctors are using this specialization."),
+      OperationResult.HasDependencies => throw new ConflictException("Cannot delete - doctors are using this specialization."),
       _ => NoContent()
     };
   }
