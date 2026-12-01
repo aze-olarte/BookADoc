@@ -113,10 +113,36 @@ The remaining endpoints (doctors, slots, appointments, patients, reports) are do
 
 Services throw typed exceptions (`ConflictException`, `UnauthorizedException`, `ValidationException`), and `ErrorHandleMiddleware` converts them into consistent HTTP error responses.
 
-## Frontend Integration Notes
+## Live Demo
+ 
+- **App:** https://bookadoc-medibook.netlify.app/
+- **API:** https://bookadoc-6drv.onrender.com
+The demo runs entirely on free tiers, so **the first request after a period of inactivity can take a minute or more** while the API and database wake up. If the app shows the login page or an error on the first visit, wait a moment and reload.
+ 
+## Deployment
+ 
+| Piece | Host |
+|---|---|
+| Database | Neon (PostgreSQL) |
+| API | Render (Docker web service) |
+| Frontend | Netlify, which forwards `/api/*` to the API |
+ 
+- **Docker:** the API is built from the `Dockerfile` in the repo root and run as a container on Render.
+- **Configuration:** all settings and secrets are environment variables on Render, not files in the repo. Nested keys use a double underscore:
+  | Variable | Purpose |
+  |---|---|
+  | `ConnectionStrings__DefaultConnection` | Neon connection string |
+  | `Jwt__Secret` | Signing key for access tokens |
+  | `Jwt__Issuer`, `Jwt__Audience` | Token issuer and audience |
+  | `Jwt__AccessTokenMinutes`, `Jwt__RefreshTokenDays` | Token lifetimes |
+  | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | Trust the host's HTTPS proxy headers |
+  | `ASPNETCORE_HTTP_PORTS` | Port the app listens on |
+- **Database migrations** are applied manually: `dotnet ef database update --connection "<connection string>"`.
+- **Same-site cookies:** the refresh cookie is `SameSite=Lax`, so the browser must see the frontend and API as one site. Netlify forwards `/api/*` to Render, which keeps requests on the frontend's own origin and avoids CORS in production.
 
-- CORS allows `http://localhost:4200` with credentials. Update the origin for production.
-- Because the refresh cookie is `SameSite=Lax`, host the frontend and API on the same site in production, and serve over HTTPS.
+## Frontend Integration Notes
+ 
+- CORS allows `http://localhost:4200` with credentials for local development.
 - Keep the JWT secret out of source control (environment variable or secret manager).
 
 ## Roadmap
