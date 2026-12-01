@@ -95,7 +95,7 @@ public class AppointmentService
     if (slot == null)
       return null;
 
-    if (slot.Date.ToDateTime(slot.StartTime) <= DateTime.Now)
+    if (slot.Date.ToDateTime(slot.StartTime) <= DateTime.UtcNow)
       return null;
 
     var taken = await _context.Appointments.AnyAsync(a =>
