@@ -10,14 +10,20 @@ public class RefreshTokenCleanupService : BackgroundService
   {
     while (!ct.IsCancellationRequested)
     {
-      using (var scope = _scopes.CreateScope())
+      try
       {
+        using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var cutoff = DateTime.UtcNow.AddDays(-7);
         await db.RefreshTokens
           .Where(t => t.ExpiresAt < cutoff)
           .ExecuteDeleteAsync(ct);
       }
+      catch (Exception ex) when (ex is not OperationCanceledException)
+      {
+        Console.WriteLine($"Refresh token cleanup failed: {ex.Message}");
+      }
+
       await Task.Delay(TimeSpan.FromHours(24), ct);
     }
   }
